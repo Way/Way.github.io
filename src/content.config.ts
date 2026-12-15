@@ -1,6 +1,6 @@
 import { glob } from 'astro/loaders';
 import { defineCollection, z } from 'astro:content';
-import { FIGURE_IDS, RESSORT_IDS } from './consts';
+import { FIGURE_IDS, PROMPT_CATEGORY_IDS, RESSORT_IDS } from './consts';
 
 const blog = defineCollection({
   // Load Markdown and MDX files in the `src/content/blog/` directory.
@@ -47,4 +47,16 @@ const blog = defineCollection({
   }),
 });
 
-export const collections = { blog };
+const prompts = defineCollection({
+  loader: glob({ base: './src/content/prompts', pattern: '**/*.md' }),
+  schema: z.object({
+    title: z.string(),
+    category: z.enum(PROMPT_CATEGORY_IDS),
+    note: z.string().optional(),
+    source: z.object({ name: z.string(), url: z.string().url().optional() }).optional(),
+    added: z.coerce.date(),
+    draft: z.boolean().optional(),
+  }),
+});
+
+export const collections = { blog, prompts };
