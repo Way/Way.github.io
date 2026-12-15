@@ -1,0 +1,365 @@
+---
+import BaseHead from '../../components/BaseHead.astro';
+import Footer from '../../components/Footer.astro';
+import Header from '../../components/Header.astro';
+import { PROMPT_CATEGORIES, PROMPT_CATEGORY_IDS, SITE_TITLE } from '../../consts';
+import { categoryLabel, getPublishedPrompts, promptText } from '../../lib/prompts';
+
+const prompts = await getPublishedPrompts();
+const countIn = (id: string) => prompts.filter((p) => p.data.category === id).length;
+const lastAdded = new Date(Math.max(...prompts.map((p) => p.data.added.valueOf())));
+const longDate = (d: Date) => d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+const countLabel = prompts.length === 1 ? '1 Prompt' : `${prompts.length} Prompts`;
+---
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <BaseHead
+      title={`Prompts · ${SITE_TITLE}`}
+      description="Prompts aus dem Arbeitsalltag mit Agenten. Kopieren, anpassen, weitergeben."
+    />
+    <link rel="alternate" type="text/markdown" href="/prompts.md" />
+  </head>
+  <body>
+    <div class="page">
+      <Header />
+      <main>
+        <header class="prompts-head">
+          <span class="kicker">Glossar &amp; Archiv</span>
+          <h1>Prompts, die ich wirklich benutze</h1>
+          <p class="dek">
+            Eine wachsende Sammlung von Prompts aus dem Arbeitsalltag mit Agenten. Kopieren, anpassen, weitergeben.
+            Jeder Prompt hat einen eigenen Link zum Teilen.
+          </p>
+          <p class="source meta">{countLabel} · Zuletzt ergänzt am {longDate(lastAdded)}</p>
+        </header>
+
+        <div class="layout">
+          <div class="list">
+            <div class="filters" role="group" aria-label="Nach Kategorie filtern" hidden>
+              <button type="button" data-filter="alle" aria-pressed="true">Alle <span>{prompts.length}</span></button>
+              {
+                PROMPT_CATEGORY_IDS.filter((id) => countIn(id) > 0).map((id) => (
+                  <button type="button" data-filter={id} aria-pressed="false">
+                    {PROMPT_CATEGORIES[id].label} <span>{countIn(id)}</span>
+                  </button>
+                ))
+              }
+            </div>
+
+            {
+              prompts.map((p) => (
+                <article id={p.id} data-category={p.data.category}>
+                  <div class="article-meta">
+                    <span class="category">{categoryLabel(p.data.category)}</span>
+                    <time class="source" datetime={p.data.added.toISOString()}>
+                      {longDate(p.data.added)}
+                    </time>
+                  </div>
+                  <h2>
+                    <a href={`#${p.id}`}>{p.data.title}</a>
+                  </h2>
+                  {p.data.note && <p class="note">{p.data.note}</p>}
+                  <div class="prompt-box">
+                    <pre><code>{promptText(p)}</code></pre>
+                    <div class="prompt-bar">
+                      <span class="source">
+                        {p.data.source &&
+                          (p.data.source.url ? (
+                            <>
+                              Quelle:{' '}
+                              <a href={p.data.source.url} target="_blank" rel="noopener">
+                                {p.data.source.name}
+                              </a>
+                            </>
+                          ) : (
+                            <>Quelle: {p.data.source.name}</>
+                          ))}
+                      </span>
+                      <div class="actions">
+                        <button type="button" class="ghost" data-copy-link={p.id} data-label="Link">
+                          Link
+                        </button>
+                        <button type="button" data-copy-prompt data-label="Prompt kopieren">
+                          Prompt kopieren
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              ))
+            }
+          </div>
+
+          <aside>
+            <h2 class="aside-head">Kategorien</h2>
+            <ul class="categories">
+              {
+                PROMPT_CATEGORY_IDS.map((id) => (
+                  <li>
+                    <div>
+                      <span class="cat-label">{PROMPT_CATEGORIES[id].label}</span>
+                      <span class="source">{countIn(id)}</span>
+                    </div>
+                    <p>{PROMPT_CATEGORIES[id].description}</p>
+                  </li>
+                ))
+              }
+            </ul>
+
+            <div class="for-agents">
+              <span class="label">Für Agenten</span>
+              <p>Die ganze Sammlung gibt es auch als eine Markdown-Datei. Direkt in den Kontext laden.</p>
+              <a href="/prompts.md">/prompts.md</a>
+            </div>
+
+            <p class="coda">
+              Prompts sind Arbeitsstände, keine Zauberformeln. Was sich bewährt, bleibt. Was nicht mehr trägt, fliegt
+              raus.
+            </p>
+          </aside>
+        </div>
+      </main>
+      <Footer />
+    </div>
+
+    <script>
+      const flash = (button: HTMLButtonElement, text: string) => {
+        button.textContent = text;
+        setTimeout(() => (button.textContent = button.dataset.label ?? ''), 1600);
+      };
+
+      const copy = async (button: HTMLButtonElement, value: string, done: string) => {
+        try {
+          await navigator.clipboard.writeText(value);
+          flash(button, done);
+        } catch {
+          flash(button, 'Nicht kopiert');
+        }
+      };
+
+      document.querySelectorAll<HTMLButtonElement>('[data-copy-prompt]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const text = button.closest('article')?.querySelector('pre')?.textContent ?? '';
+          copy(button, text, 'Kopiert');
+        });
+      });
+
+      document.querySelectorAll<HTMLButtonElement>('[data-copy-link]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const url = new URL(`#${button.dataset.copyLink}`, location.href.split('#')[0]).href;
+          copy(button, url, 'Link kopiert');
+        });
+      });
+
+      const filters = document.querySelector<HTMLElement>('.filters');
+      if (filters) {
+        filters.hidden = false;
+        const articles = document.querySelectorAll<HTMLElement>('article[data-category]');
+        filters.addEventListener('click', (event) => {
+          const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-filter]');
+          if (!button) return;
+          const filter = button.dataset.filter;
+          filters.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+          articles.forEach((a) => (a.hidden = filter !== 'alle' && a.dataset.category !== filter));
+        });
+      }
+    </script>
+
+    <style>
+      .prompts-head {
+        padding-block: 30px 26px;
+        border-bottom: 2px solid var(--rule-strong);
+      }
+      .prompts-head h1 {
+        font-size: clamp(38px, 6vw, 64px);
+        line-height: 1;
+        letter-spacing: -0.022em;
+      }
+      .prompts-head .dek { margin-top: 14px; }
+      .prompts-head .meta { display: block; margin-top: 14px; }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+        column-gap: 32px;
+        padding-top: 24px;
+      }
+      aside {
+        border-left: 1px solid var(--rule);
+        padding-left: 31px;
+      }
+
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-bottom: 22px;
+      }
+      .filters[hidden] { display: none; }
+      button {
+        min-height: 44px;
+        padding: 0 16px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 0;
+        background: var(--ink);
+        color: var(--paper);
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button.ghost,
+      .filters button[aria-pressed='false'] {
+        background: transparent;
+        color: var(--ink);
+      }
+      .filters button[aria-pressed='false'] { border-color: var(--rule); }
+      .filters button:hover { border-color: var(--rule-strong); }
+      button.ghost:hover {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .filters span {
+        font-weight: 500;
+        opacity: 0.7;
+      }
+
+      article {
+        border-top: 1px solid var(--rule-strong);
+        padding-block: 22px 34px;
+        scroll-margin-top: 1.5rem;
+      }
+      article:target .prompt-box { border-color: var(--kicker); }
+      .article-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+      }
+      .category {
+        font-family: var(--font-sans);
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--kicker);
+      }
+      article h2 {
+        margin-top: 6px;
+        font-size: 30px;
+        line-height: 1.15;
+        letter-spacing: -0.01em;
+      }
+      .note {
+        margin-top: 10px;
+        max-width: 62ch;
+        font-size: 18px;
+        line-height: 1.55;
+        color: var(--ink-soft);
+      }
+      .prompt-box {
+        margin-top: 18px;
+        background: var(--paper-2);
+        border: 1px solid var(--rule);
+      }
+      .prompt-box pre {
+        margin: 0;
+        padding: 20px 22px;
+        white-space: pre-wrap;
+        font-family: var(--font-mono);
+        font-size: 14.5px;
+        line-height: 1.6;
+      }
+      .prompt-bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px 10px 22px;
+        border-top: 1px solid var(--rule);
+      }
+      .prompt-bar a {
+        text-decoration: underline;
+        text-underline-offset: 0.18em;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        margin-left: auto;
+      }
+
+      .aside-head {
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        padding-bottom: 10px;
+        border-bottom: 2px solid var(--rule-strong);
+      }
+      .categories {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .categories li {
+        padding-block: 14px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .categories div {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+      }
+      .cat-label {
+        font-size: 19px;
+        font-weight: 700;
+      }
+      .categories p {
+        margin-top: 4px;
+        font-size: 15.5px;
+        line-height: 1.45;
+        color: var(--ink-soft);
+      }
+      .for-agents {
+        margin-top: 32px;
+        padding: 22px;
+        background: var(--block);
+        color: var(--block-ink);
+      }
+      .for-agents .label { color: var(--block-muted); }
+      .for-agents p {
+        margin-top: 8px;
+        font-size: 17px;
+        line-height: 1.45;
+      }
+      .for-agents a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        margin-top: 6px;
+        font-family: var(--font-mono);
+        font-size: 13.5px;
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+      .coda {
+        margin-top: 24px;
+        font-size: 15.5px;
+        line-height: 1.5;
+        font-style: italic;
+        color: var(--ink-soft);
+      }
+
+      @media (max-width: 960px) {
+        .layout { grid-template-columns: minmax(0, 1fr); }
+        aside {
+          border-left: 0;
+          padding-left: 0;
+          margin-top: 24px;
+        }
+      }
+    </style>
+  </body>
+</html>

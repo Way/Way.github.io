@@ -5,6 +5,7 @@ const path = Astro.url.pathname;
 const links = [
   { href: '/', label: 'Home', active: path === '/' },
   { href: '/blog/', label: 'Archiv', active: path === '/blog/' || path === '/blog' },
+  { href: '/prompts/', label: 'Prompts', active: path.startsWith('/prompts') },
   { href: '/about/', label: 'About', active: path.startsWith('/about') },
 ];
 ---
