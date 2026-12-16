@@ -2,6 +2,9 @@
 title: 'Projekt-Audit'
 category: 'feinschliff'
 note: 'Mein Standard, wenn ein Projekt über Wochen gewachsen ist. Der Agent räumt auf, wo er sicher ist, und lässt mir die Entscheidungen, bei denen er es nicht ist.'
+source:
+  name: 'Alex Albert'
+  url: 'https://x.com/alexalbert__/status/2119884951550386671'
 added: '2026-12-15'
 ---
 
